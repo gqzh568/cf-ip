@@ -1,9 +1,4 @@
-"""
-Cloudflare优选IP采集器（精简版）
-只生成两个文件：
-- IPlist-Pro.txt：IP:端口 列表（每个可用端口一行）
-- Senflare-Pro.txt：IP:端口#国家名国家编号，如 1.2.3.4:443#美国US
-"""
+
 import os
 import time
 import socket
