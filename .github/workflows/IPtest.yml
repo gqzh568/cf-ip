@@ -2,9 +2,8 @@
 name: IP Test
 
 on:
-
-  repository_dispatch:
-    types: [migu-cron-cf]
+  schedule:
+      - cron: '19 22 * * *'
   workflow_dispatch:
 
 jobs:
