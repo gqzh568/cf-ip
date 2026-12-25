@@ -44,6 +44,8 @@ CONFIG = {
     "upstream_urls": [         # 链接上游：打开取里面的 IP:端口
         'https://bestcf.pages.dev/tiancheng/mini.txt',
         'https://bestcf.pages.dev/uouin/all.txt',
+        'https://raw.githubusercontent.com/gqzh568/cf-ip/refs/heads/main/Senflare-Pro.txt',
+        'https://bestcf.pages.dev/cfyes/ipv4.txt',
     ],
 }
 
@@ -281,7 +283,7 @@ def fetch_upstream_ips():
 
 def main():
     start = time.time()
-    for f in ('IPlist-Pro.txt', 'Senflare-Pro.txt'):
+    for f in ('ip1.txt', 'ip2.txt'):
         if os.path.exists(f):
             os.remove(f)
 
@@ -331,12 +333,12 @@ def main():
                 ip_lines.append(f"{ip}:{port}")
                 sen_lines.append(f"{ip}:{port}#{COUNTRY_NAMES.get(code, code)}{code if code != 'Unknown' else '' }")
 
-    with open('IPlist-Pro.txt', 'w', encoding='utf-8') as f:
+    with open('ip1.txt', 'w', encoding='utf-8') as f:
         f.write('\n'.join(ip_lines))
-    with open('Senflare-Pro.txt', 'w', encoding='utf-8') as f:
+    with open('ip2.txt', 'w', encoding='utf-8') as f:
         f.write('\n'.join(sen_lines))
     save_region_cache()
-    logger.info(f"📄 IPlist-Pro.txt {len(ip_lines)} 条，Senflare-Pro.txt {len(sen_lines)} 条")
+    logger.info(f"📄 ip1.txt {len(ip_lines)} 条，ip2.txt {len(sen_lines)} 条")
     logger.info(f"⏱️ 总耗时 {round(time.time() - start, 2)} 秒")
 
 if __name__ == "__main__":
