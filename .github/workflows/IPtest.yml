@@ -1,10 +1,9 @@
-# IP Test - Cloudflare优选IP采集器
-# 每小时自动执行，只生成 IPlist-Pro.txt 和 Senflare-Pro.txt
+
 name: IP Test
 
 on:
   schedule:
-    - cron: '0 * * * *'
+    - cron: '19 */1 * * *'
   workflow_dispatch:
 
 jobs:
@@ -37,14 +36,14 @@ jobs:
       with:
         name: ip-results
         path: |
-          IPlist-Pro.txt
-          Senflare-Pro.txt
+          ip1.txt
+          ip2.txt
           Cache.json
 
     - name: Commit results
       run: |
         git config --local user.email "action@github.com"
         git config --local user.name "GitHub Action"
-        git add IPlist-Pro.txt Senflare-Pro.txt Cache.json
+        git add ip1.txt ip2.txt Cache.json
         git diff --staged --quiet || git commit -m "Update IP results - $(date)"
         git push
