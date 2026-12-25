@@ -10,6 +10,8 @@ import socket
 import json
 import ipaddress
 import logging
+import ssl
+from urllib.parse import urlparse
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -27,9 +29,8 @@ CONFIG = {
         'cf.877774.xyz',
         'cloudflare.182682.xyz',
         'cf.3666888.xyz',
-       'bestcf.030101.xyz',
-       'skk.moe',
-       'cloudflare.182682.xyz',
+        'bestcf.030101.xyz',
+        'skk.moe',
         'saas.sin.fan',
         'cloudflare-ip.mofashi.ltd',
     ],
@@ -40,6 +41,9 @@ CONFIG = {
     "batch_size": 10,
     "cache_ttl_hours": 168,
     "max_ips": 100,
+    "speed_url": "https://speed.cloudflare.com/__down?bytes=99999999",
+    "speed_test_seconds": 5,   # 每个IP最多测5秒
+    "speed_workers": 5,        # 测速并发（别太高，会互相抢带宽）
 }
 
 region_cache = {}
@@ -157,6 +161,55 @@ def test_concurrently(ips):
                     logger.info(f"❌ {ip} 不可用")
     return results
 
+
+# ===== 下载测速（直连 IP，SNI 用测速域名）=====
+def speed_test_ip(ip, port):
+    """直连 ip:port 下载测速文件，返回 Mbps，失败返回 0"""
+    u = urlparse(CONFIG["speed_url"])
+    host = u.hostname
+    path = u.path + ('?' + u.query if u.query else '')
+    ctx = ssl._create_unverified_context()
+    total = 0
+    start = time.time()
+    try:
+        raw = socket.create_connection((ip, port), timeout=5)
+        tls = ctx.wrap_socket(raw, server_hostname=host)
+        tls.settimeout(5)
+        req = (f"GET {path} HTTP/1.1\r\nHost: {host}\r\n"
+               f"User-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n")
+        tls.sendall(req.encode())
+        buf = b""
+        while b"\r\n\r\n" not in buf:  # 跳过响应头
+            chunk = tls.recv(65536)
+            if not chunk:
+                return 0
+            buf += chunk
+        total += len(buf.split(b"\r\n\r\n", 1)[1])
+        deadline = start + CONFIG["speed_test_seconds"]
+        while time.time() < deadline:
+            chunk = tls.recv(262144)
+            if not chunk:
+                break
+            total += len(chunk)
+        tls.close()
+    except Exception as e:
+        logger.debug(f"测速失败 {ip}:{port} {str(e)[:40]}")
+        return 0
+    elapsed = time.time() - start
+    return round(total * 8 / elapsed / 1_000_000, 2) if elapsed > 0 and total else 0
+
+def speed_test_concurrently(available):
+    """available: [(ip, ok_ports, delay)] -> [(ip, ok_ports, delay, mbps)]，按速度降序"""
+    def job(item):
+        ip, ports, delay = item
+        mbps = speed_test_ip(ip, ports[0])
+        logger.info(f"⚡ {ip}:{ports[0]} {mbps} Mbps（延迟{delay}ms）")
+        return (ip, ports, delay, mbps)
+    with ThreadPoolExecutor(max_workers=CONFIG["speed_workers"]) as ex:
+        results = list(ex.map(job, available))
+    results.sort(key=lambda x: (-x[3], x[2]))
+    return results
+
 # ===== 国家编号 =====
 COUNTRY_NAMES = {
     'US':'美国','CA':'加拿大','MX':'墨西哥','BR':'巴西','AR':'阿根廷','CL':'智利','CO':'哥伦比亚',
@@ -224,12 +277,15 @@ def main():
         logger.warning("无可用 IP，结束")
         return
 
+    logger.info(f"⚡ 下载测速 {CONFIG['speed_url']}")
+    available = speed_test_concurrently(available)
+
     logger.info("🌍 识别国家编号")
     with ThreadPoolExecutor(max_workers=CONFIG["max_workers"]) as ex:
         codes = list(ex.map(lambda x: get_country_code(x[0]), available))
 
     ip_lines, sen_lines = [], []
-    for (ip, ok_ports, delay), code in zip(available, codes):
+    for (ip, ok_ports, delay, mbps), code in zip(available, codes):
         for port in CONFIG["output_ports"]:
             if port in ok_ports:
                 ip_lines.append(f"{ip}:{port}")
