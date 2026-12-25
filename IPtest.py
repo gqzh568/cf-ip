@@ -26,6 +26,7 @@ CONFIG = {
         'cf.090227.xyz',
         'cf.877774.xyz',
         'cloudflare.182682.xyz',
+        'https://bestcf.pages.dev/uouin/all.txt',
         'saas.sin.fan',
         'cloudflare-ip.mofashi.ltd',
     ],
