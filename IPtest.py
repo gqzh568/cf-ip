@@ -1,8 +1,8 @@
 """
 Cloudflare优选IP采集器（精简版）
 只生成两个文件：
-- IPlist-Pro.txt：IP:端口 列表（443 和 8443 各一行）
-- Senflare-Pro.txt：IP:端口#国家编号（443 和 8443 各一行）
+- IPlist-Pro.txt：IP:端口 列表（每个可用端口一行）
+- Senflare-Pro.txt：IP:端口#国家名国家编号，如 1.2.3.4:443#美国US
 """
 import os
 import time
@@ -29,8 +29,8 @@ CONFIG = {
         'saas.sin.fan',
         'cloudflare-ip.mofashi.ltd',
     ],
-    "test_ports": [443, 8443],
-    "output_ports": [443, 8443],
+    "test_ports": [443, 8443, 2053, 2083, 2087, 2096],
+    "output_ports": [443, 8443, 2053, 2083, 2087, 2096],
     "api_timeout": 5,
     "max_workers": 15,
     "batch_size": 10,
@@ -154,6 +154,23 @@ def test_concurrently(ips):
     return results
 
 # ===== 国家编号 =====
+COUNTRY_NAMES = {
+    'US':'美国','CA':'加拿大','MX':'墨西哥','BR':'巴西','AR':'阿根廷','CL':'智利','CO':'哥伦比亚',
+    'GB':'英国','UK':'英国','FR':'法国','DE':'德国','IT':'意大利','ES':'西班牙','NL':'荷兰',
+    'RU':'俄罗斯','SE':'瑞典','CH':'瑞士','BE':'比利时','AT':'奥地利','PL':'波兰','DK':'丹麦',
+    'NO':'挪威','FI':'芬兰','PT':'葡萄牙','IE':'爱尔兰','UA':'乌克兰','CZ':'捷克','GR':'希腊',
+    'HU':'匈牙利','RO':'罗马尼亚','TR':'土耳其','BG':'保加利亚','LT':'立陶宛','LV':'拉脱维亚',
+    'EE':'爱沙尼亚','LU':'卢森堡','HR':'克罗地亚','RS':'塞尔维亚','SK':'斯洛伐克','SI':'斯洛文尼亚',
+    'CN':'中国','HK':'中国香港','TW':'中国台湾','MO':'中国澳门','JP':'日本','KR':'韩国','SG':'新加坡',
+    'IN':'印度','ID':'印度尼西亚','MY':'马来西亚','TH':'泰国','PH':'菲律宾','VN':'越南',
+    'PK':'巴基斯坦','BD':'孟加拉','KZ':'哈萨克斯坦','IL':'以色列','SA':'沙特阿拉伯','AE':'阿联酋',
+    'QA':'卡塔尔','KW':'科威特','IQ':'伊拉克','IR':'伊朗','UZ':'乌兹别克斯坦','MN':'蒙古',
+    'NP':'尼泊尔','LK':'斯里兰卡','MM':'缅甸','LA':'老挝','KH':'柬埔寨','BN':'文莱',
+    'AU':'澳大利亚','NZ':'新西兰','FJ':'斐济','ZA':'南非','EG':'埃及','NG':'尼日利亚','KE':'肯尼亚',
+    'MA':'摩洛哥','DZ':'阿尔及利亚','TN':'突尼斯','IS':'冰岛','MT':'马耳他','CY':'塞浦路斯',
+    'Unknown':'未知',
+}
+
 def get_country_code(ip):
     if ip in region_cache:
         d = region_cache[ip]
@@ -196,7 +213,7 @@ def main():
         logger.warning("没有采集到 IP，结束")
         return
 
-    logger.info("🔍 TCP 检测 443/8443")
+    logger.info(f"🔍 TCP 检测 {CONFIG['test_ports']}")
     available = test_concurrently(unique)
     available.sort(key=lambda x: x[2])  # 延迟低的在前
     if not available:
@@ -212,7 +229,7 @@ def main():
         for port in CONFIG["output_ports"]:
             if port in ok_ports:
                 ip_lines.append(f"{ip}:{port}")
-                sen_lines.append(f"{ip}:{port}#{code}")
+                sen_lines.append(f"{ip}:{port}#{COUNTRY_NAMES.get(code, code)}{code if code != 'Unknown' else '' }")
 
     with open('IPlist-Pro.txt', 'w', encoding='utf-8') as f:
         f.write('\n'.join(ip_lines))
