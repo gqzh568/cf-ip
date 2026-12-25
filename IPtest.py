@@ -23,14 +23,14 @@ logger = logging.getLogger(__name__)
 
 CONFIG = {
     "domains": [
-        'lax.xxxxxxxx.nyc.mn',
-        'nrt.xxxxxxxx.nyc.mn',
-        'fra.xxxxxxxx.nyc.mn',
+        'cf.090227.xyz',
+        'cf.877774.xyz',
+        'cloudflare.182682.xyz',
         'saas.sin.fan',
         'cloudflare-ip.mofashi.ltd',
     ],
-    "test_ports": [443, 8443, 2053, 2083, 2087, 2096],
-    "output_ports": [443, 8443, 2053, 2083, 2087, 2096],
+    "test_ports": [443, 8443],
+    "output_ports": [443, 8443],
     "api_timeout": 5,
     "max_workers": 15,
     "batch_size": 10,
