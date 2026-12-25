@@ -11,6 +11,7 @@ import json
 import ipaddress
 import logging
 import ssl
+import re
 from urllib.parse import urlparse
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -40,10 +41,15 @@ CONFIG = {
     "max_workers": 15,
     "batch_size": 10,
     "cache_ttl_hours": 168,
-    "max_ips": 100,
+    "max_ips": 0,          # 0=采集总量不设上限
+    "per_country_top": 3,  # 同一国家地区取测速前N个
     "speed_url": "https://speed.cloudflare.com/__down?bytes=99999999",
     "speed_test_seconds": 5,   # 每个IP最多测5秒
     "speed_workers": 5,        # 测速并发（别太高，会互相抢带宽）
+    "upstream_urls": [         # 链接上游：打开取里面的 IP:端口
+        'https://bestcf.pages.dev/tiancheng/mini.txt',
+        'https://bestcf.pages.dev/uouin/all.txt',
+    ],
 }
 
 region_cache = {}
@@ -127,10 +133,10 @@ def resolve_domain_ips(domain):
     return ips
 
 # ===== TCP 检测（443 / 8443）=====
-def test_ip(ip):
+def test_ip(ip, extra_ports=()):
     """返回 (可用端口列表, 最低延迟ms)"""
     ok_ports, min_delay = [], float('inf')
-    for port in CONFIG["test_ports"]:
+    for port in sorted(set(CONFIG["test_ports"]) | set(extra_ports)):
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
                 s.settimeout(3)
@@ -142,12 +148,13 @@ def test_ip(ip):
             continue
     return ok_ports, (min_delay if ok_ports else 0)
 
-def test_concurrently(ips):
+def test_concurrently(ips, extra_ports_map=None):
+    extra_ports_map = extra_ports_map or {}
     results = []  # (ip, ok_ports, delay)
     for i in range(0, len(ips), CONFIG["batch_size"]):
         batch = ips[i:i + CONFIG["batch_size"]]
         with ThreadPoolExecutor(max_workers=CONFIG["max_workers"]) as ex:
-            futs = {ex.submit(test_ip, ip): ip for ip in batch}
+            futs = {ex.submit(test_ip, ip, extra_ports_map.get(ip, ())): ip for ip in batch}
             for fut in as_completed(futs, timeout=30):
                 ip = futs[fut]
                 try:
@@ -252,6 +259,31 @@ def get_country_code(ip):
     region_cache[ip] = {'region': code, 'timestamp': datetime.now().isoformat()}
     return code
 
+
+# ===== 链接上游：取 IP:端口 =====
+def fetch_upstream_ips():
+    """返回 {ip: {port,...}}"""
+    result = {}
+    for url in CONFIG.get("upstream_urls", []):
+        try:
+            r = session.get(url, timeout=15)
+            if r.status_code != 200:
+                logger.warning(f"⚠️ 上游 {url} 状态码 {r.status_code}")
+                continue
+            count = 0
+            for line in r.text.splitlines():
+                m = re.match(r'\s*(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})\b', line)
+                if not m:
+                    continue
+                ip, port = m.group(1), int(m.group(2))
+                if _is_public_ipv4(ip) and 1 <= port <= 65535:
+                    result.setdefault(ip, set()).add(port)
+                    count += 1
+            logger.info(f"✅ 上游 {url} -> {count} 条 IP:端口")
+        except Exception as e:
+            logger.warning(f"⚠️ 上游 {url} 获取失败: {str(e)[:50]}")
+    return result
+
 def main():
     start = time.time()
     for f in ('IPlist-Pro.txt', 'Senflare-Pro.txt'):
@@ -264,14 +296,18 @@ def main():
         ips = resolve_domain_ips(domain)
         all_ips.extend(sorted(ips))
         logger.info(f"✅ {domain} -> {len(ips)} 个")
-    unique = sorted(set(all_ips), key=lambda x: [int(p) for p in x.split('.')])[:CONFIG["max_ips"]]
+    upstream = fetch_upstream_ips()
+    all_ips.extend(upstream.keys())
+    unique = sorted(set(all_ips), key=lambda x: [int(p) for p in x.split('.')])
+    if CONFIG["max_ips"]:
+        unique = unique[:CONFIG["max_ips"]]
     logger.info(f"🔢 去重后 {len(unique)} 个")
     if not unique:
         logger.warning("没有采集到 IP，结束")
         return
 
     logger.info(f"🔍 TCP 检测 {CONFIG['test_ports']}")
-    available = test_concurrently(unique)
+    available = test_concurrently(unique, upstream)
     available.sort(key=lambda x: x[2])  # 延迟低的在前
     if not available:
         logger.warning("无可用 IP，结束")
@@ -284,10 +320,19 @@ def main():
     with ThreadPoolExecutor(max_workers=CONFIG["max_workers"]) as ex:
         codes = list(ex.map(lambda x: get_country_code(x[0]), available))
 
+    # 同一国家地区只取测速前N个（available 已按速度排序）
+    seen, kept, kept_codes = {}, [], []
+    for item, code in zip(available, codes):
+        if seen.get(code, 0) >= CONFIG["per_country_top"]:
+            continue
+        seen[code] = seen.get(code, 0) + 1
+        kept.append(item); kept_codes.append(code)
+    available, codes = kept, kept_codes
+    logger.info(f"🏆 每国前{CONFIG['per_country_top']}个，共保留 {len(available)} 个IP，覆盖 {len(seen)} 个国家地区")
+
     ip_lines, sen_lines = [], []
     for (ip, ok_ports, delay, mbps), code in zip(available, codes):
-        for port in CONFIG["output_ports"]:
-            if port in ok_ports:
+        for port in ok_ports:
                 ip_lines.append(f"{ip}:{port}")
                 sen_lines.append(f"{ip}:{port}#{COUNTRY_NAMES.get(code, code)}{code if code != 'Unknown' else '' }")
 
