@@ -1,4 +1,3 @@
-
 import os
 import time
 import socket
@@ -24,27 +23,26 @@ CONFIG = {
         'cloudflare.182682.xyz',
         'cf.3666888.xyz',
         'cloudflare-ip.mofashi.ltd',
-'saas.sin.fan',
-'skk.moe',
-'bestcf.030101.xyz',
-'cf.877774.xyz',
-'yg1.ygkkk.dpdns.org',
-'cf.090227.xyz',
-'cf.tencentapp.cn',
-'ip.skk.moe',
-'cmcc.vvvv.ee',
-'cf.468123.xyz',
-'cloudflare.468123.xyz',
-'yx.cf.090227.xyz',
-'cf.877774.xyz',
-'asia.877774.xyz',
-'na.877774.xyz',
-'fn.130519.xyz',
-'da.mfa.gov.ua',
-'1.cloudflare.19931110.xyz',
-'down.anycast.mom',
-'cf-cname.xingpingcn.top',
-'nova21.cf.090227.xyz',  
+        'saas.sin.fan',
+        'skk.moe',
+        'bestcf.030101.xyz',
+        'cf.877774.xyz',
+        'yg1.ygkkk.dpdns.org',
+        'cf.090227.xyz',
+        'cf.tencentapp.cn',
+        'ip.skk.moe',
+        'cmcc.vvvv.ee',
+        'cf.468123.xyz',
+        'cloudflare.468123.xyz',
+        'yx.cf.090227.xyz',
+        'asia.877774.xyz',
+        'na.877774.xyz',
+        'fn.130519.xyz',
+        'da.mfa.gov.ua',
+        '1.cloudflare.19931110.xyz',
+        'down.anycast.mom',
+        'cf-cname.xingpingcn.top',
+        'nova21.cf.090227.xyz',
     ],
     "test_ports": [443],
     "output_ports": [443],
@@ -57,17 +55,16 @@ CONFIG = {
     "speed_url": "https://speed.cloudflare.com/__down?bytes=99999999",
     "speed_test_seconds": 5,   # 每个IP最多测5秒
     "speed_workers": 5,        # 测速并发（别太高，会互相抢带宽）
-    "upstream_urls": [         # 链接上游：打开取里面的 IP:端口
+    "upstream_urls": [
         'https://bestcf.pages.dev/tiancheng/mini.txt',
         'https://bestcf.pages.dev/uouin/all.txt',
         'https://bestcf.pages.dev/xinyitang3/ipv4.txt',
         'https://bestcf.pages.dev/cfyes/ipv4.txt',
-      'https://bestcf.pages.dev/wetest/ipv4.txt',
-      'https://bestcf.pages.dev/lzj/all.txt',
-      'https://bestcf.pages.dev/tiancheng/sg.txt',
-      'https://bestcf.pages.dev/tiancheng2/all.txt',
-      'https://bestcf.pages.dev/gslege/Cfxyz.txt',
-      
+        'https://bestcf.pages.dev/wetest/ipv4.txt',
+        'https://bestcf.pages.dev/lzj/all.txt',
+        'https://bestcf.pages.dev/tiancheng/sg.txt',
+        'https://bestcf.pages.dev/tiancheng2/all.txt',
+        'https://bestcf.pages.dev/gslege/Cfxyz.txt',
     ],
 }
 
@@ -151,7 +148,7 @@ def resolve_domain_ips(domain):
             _collect(_doh_answers(name, base), ips, cnames)
     return ips
 
-# ===== TCP 检测（443 / 8443）=====
+# ===== TCP 检测（443）=====
 def test_ip(ip, extra_ports=()):
     """返回 (可用端口列表, 最低延迟ms)"""
     ok_ports, min_delay = [], float('inf')
@@ -295,7 +292,7 @@ def fetch_upstream_ips():
                 if not m:
                     continue
                 ip, port = m.group(1), int(m.group(2))
-                if _is_public_ipv4(ip) and 1 <= port <= 65535:
+                if _is_public_ipv4(ip) and port == 443:
                     result.setdefault(ip, set()).add(port)
                     count += 1
             logger.info(f"✅ 上游 {url} -> {count} 条 IP:端口")
