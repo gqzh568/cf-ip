@@ -3,7 +3,7 @@ name: IP Test
 
 on:
   schedule:
-      - cron: '19 22 * * *'
+      - cron: '22 */2 * * *'
   workflow_dispatch:
 
 jobs:
