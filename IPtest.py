@@ -60,8 +60,14 @@ CONFIG = {
     "upstream_urls": [         # 链接上游：打开取里面的 IP:端口
         'https://bestcf.pages.dev/tiancheng/mini.txt',
         'https://bestcf.pages.dev/uouin/all.txt',
-        'https://raw.githubusercontent.com/gqzh568/cf-ip/refs/heads/main/Senflare-Pro.txt',
+        'https://bestcf.pages.dev/xinyitang3/ipv4.txt',
         'https://bestcf.pages.dev/cfyes/ipv4.txt',
+      'https://bestcf.pages.dev/wetest/ipv4.txt',
+      'https://bestcf.pages.dev/lzj/all.txt',
+      'https://bestcf.pages.dev/tiancheng/sg.txt',
+      'https://bestcf.pages.dev/tiancheng2/all.txt',
+      'https://bestcf.pages.dev/gslege/Cfxyz.txt',
+      
     ],
 }
 
