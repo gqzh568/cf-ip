@@ -5,6 +5,8 @@ on:
   schedule:
       - cron: '18 10,22 * * *'
   workflow_dispatch:
+  repository_dispatch:
+    types: [zb-cron-cf]
 
 jobs:
   collect-ips:
