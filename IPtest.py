@@ -51,7 +51,7 @@ CONFIG = {
     "batch_size": 10,
     "cache_ttl_hours": 168,
     "max_ips": 0,          # 0=采集总量不设上限
-    "per_country_top": 3,  # 同一国家地区取测速前N个
+    "per_country_top": 4,  # 同一国家地区取测速前N个
     "speed_url": "https://speed.cloudflare.com/__down?bytes=99999999",
     "speed_test_seconds": 5,   # 每个IP最多测5秒
     "speed_workers": 5,        # 测速并发（别太高，会互相抢带宽）
